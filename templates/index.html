@@ -1,0 +1,390 @@
+{% extends "base.html" %}
+
+{% block title %}Presentation Agent{% endblock %}
+
+{% block content %}
+<div class="app-container">
+    <header class="app-header">
+        <h1>Presentation Agent</h1>
+        <p class="subtitle">AI-powered slide generation with research</p>
+    </header>
+
+    <main class="main-content">
+        <div class="input-section">
+            <form id="generate-form">
+                <label for="document">Document</label>
+                <textarea
+                    id="document"
+                    name="document"
+                    placeholder="Paste your document here..."
+                    rows="12"
+                >{{ sample_doc }}</textarea>
+                <button type="submit" id="generate-btn">
+                    <span class="btn-text">Generate Presentation</span>
+                    <span class="btn-loading" style="display: none;">
+                        <span class="spinner"></span>
+                        Generating...
+                    </span>
+                </button>
+            </form>
+        </div>
+
+        <div class="progress-section" id="progress-section" style="display: none;">
+            <h2>Agent Progress</h2>
+            <div class="progress-container">
+                <div class="progress-step" data-node="planner">
+                    <div class="step-indicator"></div>
+                    <div class="step-label">Planner</div>
+                </div>
+                <div class="progress-step" data-node="researcher">
+                    <div class="step-indicator"></div>
+                    <div class="step-label">Researcher</div>
+                </div>
+                <div class="progress-step" data-node="architect">
+                    <div class="step-indicator"></div>
+                    <div class="step-label">Architect</div>
+                </div>
+                <div class="progress-step" data-node="reviewer">
+                    <div class="step-indicator"></div>
+                    <div class="step-label">Reviewer</div>
+                </div>
+            </div>
+
+            <!-- Agent detail cards -->
+            <div class="agent-cards" id="agent-cards">
+                <div class="agent-card" data-node="planner" style="display: none;">
+                    <div class="agent-header" onclick="toggleAgentCard(this)">
+                        <span class="agent-name">Planner</span>
+                        <span class="agent-status"></span>
+                        <span class="agent-toggle">+</span>
+                    </div>
+                    <div class="agent-details"></div>
+                </div>
+                <div class="agent-card" data-node="researcher" style="display: none;">
+                    <div class="agent-header" onclick="toggleAgentCard(this)">
+                        <span class="agent-name">Researcher</span>
+                        <span class="agent-status"></span>
+                        <span class="agent-toggle">+</span>
+                    </div>
+                    <div class="agent-details"></div>
+                </div>
+                <div class="agent-card" data-node="architect" style="display: none;">
+                    <div class="agent-header" onclick="toggleAgentCard(this)">
+                        <span class="agent-name">Architect</span>
+                        <span class="agent-status"></span>
+                        <span class="agent-toggle">+</span>
+                    </div>
+                    <div class="agent-details"></div>
+                </div>
+                <div class="agent-card" data-node="reviewer" style="display: none;">
+                    <div class="agent-header" onclick="toggleAgentCard(this)">
+                        <span class="agent-name">Reviewer</span>
+                        <span class="agent-status"></span>
+                        <span class="agent-toggle">+</span>
+                    </div>
+                    <div class="agent-details"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Inline slides container -->
+        <div class="slides-section" id="slides-section" style="display: none;">
+            <h2>Generated Slides</h2>
+            <div id="slides-container"></div>
+        </div>
+
+        {% if error %}
+        <div class="error-message">{{ error }}</div>
+        {% endif %}
+    </main>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Toggle agent card expand/collapse
+function toggleAgentCard(header) {
+    const card = header.closest('.agent-card');
+    const details = card.querySelector('.agent-details');
+    const toggle = card.querySelector('.agent-toggle');
+
+    if (card.classList.contains('expanded')) {
+        card.classList.remove('expanded');
+        details.style.display = 'none';
+        toggle.textContent = '+';
+    } else {
+        card.classList.add('expanded');
+        details.style.display = 'block';
+        toggle.textContent = '-';
+    }
+}
+
+// Format agent data for display
+function formatAgentData(node, data) {
+    if (!data) return '';
+
+    let html = '<div class="agent-data">';
+
+    if (node === 'planner') {
+        if (data.reasoning) {
+            html += `<div class="data-section"><span class="data-label">Reasoning:</span><pre>${escapeHtml(data.reasoning)}</pre></div>`;
+        }
+        if (data.research_strategy) {
+            html += `<div class="data-section"><span class="data-label">Research Strategy:</span><pre>${escapeHtml(data.research_strategy)}</pre></div>`;
+        }
+        if (data.narrative_arc) {
+            html += `<div class="data-section"><span class="data-label">Narrative Arc:</span><pre>${escapeHtml(data.narrative_arc)}</pre></div>`;
+        }
+        if (data.planned_slides && data.planned_slides.length) {
+            html += `<div class="data-section"><span class="data-label">Planned Slides (${data.planned_slides.length}):</span><ul>`;
+            data.planned_slides.forEach(s => {
+                html += `<li>${escapeHtml(s.title || s)}</li>`;
+            });
+            html += '</ul></div>';
+        }
+    } else if (node === 'researcher') {
+        if (data.searches && data.searches.length) {
+            html += `<div class="data-section"><span class="data-label">Searches (${data.searches.length}):</span>`;
+            data.searches.forEach(s => {
+                html += `<div class="search-item">`;
+                html += `<div class="search-query">${escapeHtml(s.query || '')}</div>`;
+                if (s.findings && s.findings.length) {
+                    html += '<ul class="findings">';
+                    s.findings.forEach(f => html += `<li>${escapeHtml(f)}</li>`);
+                    html += '</ul>';
+                }
+                if (s.source_url) {
+                    html += `<div class="source-url">${escapeHtml(s.source_url)}</div>`;
+                }
+                html += '</div>';
+            });
+            html += '</div>';
+        }
+        if (data.findings && data.findings.length) {
+            html += `<div class="data-section"><span class="data-label">Findings:</span><ul>`;
+            data.findings.forEach(f => html += `<li>${escapeHtml(typeof f === 'string' ? f : JSON.stringify(f))}</li>`);
+            html += '</ul></div>';
+        }
+    } else if (node === 'architect') {
+        if (data.reasoning) {
+            html += `<div class="data-section"><span class="data-label">Reasoning:</span><pre>${escapeHtml(data.reasoning)}</pre></div>`;
+        }
+        if (data.slides && data.slides.length) {
+            html += `<div class="data-section"><span class="data-label">Slides Generated: ${data.slides.length}</span></div>`;
+        }
+    } else if (node === 'reviewer') {
+        if (data.score !== undefined) {
+            html += `<div class="data-section"><span class="data-label">Score:</span> <span class="score-value">${data.score}/10</span></div>`;
+        }
+        if (data.reasoning) {
+            html += `<div class="data-section"><span class="data-label">Reasoning:</span><pre>${escapeHtml(data.reasoning)}</pre></div>`;
+        }
+        if (data.issues && data.issues.length) {
+            html += `<div class="data-section"><span class="data-label">Issues:</span><ul class="issues-list">`;
+            data.issues.forEach(i => html += `<li>${escapeHtml(i)}</li>`);
+            html += '</ul></div>';
+        }
+        if (data.needs_more_research !== undefined) {
+            html += `<div class="data-section"><span class="data-label">Needs More Research:</span> ${data.needs_more_research ? 'Yes' : 'No'}</div>`;
+        }
+    }
+
+    // Fallback: show raw JSON for any unhandled fields
+    const handledKeys = ['reasoning', 'research_strategy', 'narrative_arc', 'planned_slides', 'searches', 'findings', 'slides', 'score', 'issues', 'needs_more_research'];
+    const remaining = Object.keys(data).filter(k => !handledKeys.includes(k) && data[k]);
+    if (remaining.length) {
+        html += `<div class="data-section"><span class="data-label">Additional:</span><pre>${escapeHtml(JSON.stringify(Object.fromEntries(remaining.map(k => [k, data[k]])), null, 2))}</pre></div>`;
+    }
+
+    html += '</div>';
+    return html;
+}
+
+function escapeHtml(str) {
+    if (typeof str !== 'string') str = String(str);
+    return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// Initialize inline slide navigation after injection
+function initInlineSlides() {
+    const container = document.getElementById('slides-container');
+    const slides = container.querySelectorAll('.slide');
+    const thumbnails = container.querySelectorAll('.thumbnail');
+    const prevBtn = document.getElementById('inline-prev-btn');
+    const nextBtn = document.getElementById('inline-next-btn');
+    const currentSlideSpan = document.getElementById('inline-current-slide');
+
+    if (!slides.length) return;
+
+    let currentIndex = 0;
+
+    function showSlide(index) {
+        if (index < 0 || index >= slides.length) return;
+
+        slides.forEach((slide, i) => {
+            slide.style.display = i === index ? 'flex' : 'none';
+        });
+
+        thumbnails.forEach((thumb, i) => {
+            thumb.classList.toggle('active', i === index);
+        });
+
+        currentIndex = index;
+        currentSlideSpan.textContent = index + 1;
+
+        prevBtn.disabled = index === 0;
+        nextBtn.disabled = index === slides.length - 1;
+    }
+
+    prevBtn.addEventListener('click', () => showSlide(currentIndex - 1));
+    nextBtn.addEventListener('click', () => showSlide(currentIndex + 1));
+
+    thumbnails.forEach(thumb => {
+        thumb.addEventListener('click', () => {
+            showSlide(parseInt(thumb.dataset.index));
+        });
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowLeft') showSlide(currentIndex - 1);
+        if (e.key === 'ArrowRight') showSlide(currentIndex + 1);
+    });
+
+    showSlide(0);
+}
+
+document.getElementById('generate-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    const btn = document.getElementById('generate-btn');
+    const btnText = btn.querySelector('.btn-text');
+    const btnLoading = btn.querySelector('.btn-loading');
+    const progressSection = document.getElementById('progress-section');
+    const slidesSection = document.getElementById('slides-section');
+    const slidesContainer = document.getElementById('slides-container');
+
+    // Reset UI
+    btnText.style.display = 'none';
+    btnLoading.style.display = 'inline-flex';
+    btn.disabled = true;
+    progressSection.style.display = 'block';
+    slidesSection.style.display = 'none';
+    slidesContainer.innerHTML = '';
+
+    // Reset step indicators and agent cards
+    document.querySelectorAll('.progress-step').forEach(step => {
+        step.classList.remove('active', 'complete');
+    });
+    document.querySelectorAll('.agent-card').forEach(card => {
+        card.style.display = 'none';
+        card.classList.remove('expanded');
+        card.querySelector('.agent-details').innerHTML = '';
+        card.querySelector('.agent-details').style.display = 'none';
+        card.querySelector('.agent-toggle').textContent = '+';
+        card.querySelector('.agent-status').textContent = '';
+    });
+
+    const document_text = document.getElementById('document').value;
+
+    try {
+        // Start generation
+        const response = await fetch('/api/generate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ document: document_text })
+        });
+
+        const { job_id } = await response.json();
+
+        // Connect to SSE stream
+        const eventSource = new EventSource(`/api/status/${job_id}`);
+
+        eventSource.onmessage = async (event) => {
+            const data = JSON.parse(event.data);
+
+            if (data.type === 'progress') {
+                // Update step indicators
+                const step = document.querySelector(`.progress-step[data-node="${data.node}"]`);
+                if (step) {
+                    // Mark previous steps as complete
+                    let prev = step.previousElementSibling;
+                    while (prev) {
+                        prev.classList.remove('active');
+                        prev.classList.add('complete');
+                        prev = prev.previousElementSibling;
+                    }
+                    step.classList.add('active');
+                }
+
+                // Update agent card with full data
+                const card = document.querySelector(`.agent-card[data-node="${data.node}"]`);
+                if (card) {
+                    card.style.display = 'block';
+                    card.querySelector('.agent-status').textContent = 'completed';
+                    card.querySelector('.agent-details').innerHTML = formatAgentData(data.node, data.data);
+
+                    // Auto-expand newest card
+                    card.classList.add('expanded');
+                    card.querySelector('.agent-details').style.display = 'block';
+                    card.querySelector('.agent-toggle').textContent = '-';
+                }
+            }
+
+            if (data.type === 'complete') {
+                eventSource.close();
+
+                // Mark all steps complete
+                document.querySelectorAll('.progress-step').forEach(step => {
+                    step.classList.remove('active');
+                    step.classList.add('complete');
+                });
+
+                // Fetch slides HTML and inject inline
+                try {
+                    const slidesResp = await fetch(`/api/slides-html/${data.job_id}`);
+                    const slidesHtml = await slidesResp.text();
+                    slidesContainer.innerHTML = slidesHtml;
+                    slidesSection.style.display = 'block';
+                    initInlineSlides();
+                    slidesSection.scrollIntoView({ behavior: 'smooth' });
+                } catch (err) {
+                    console.error('Failed to load slides:', err);
+                }
+
+                btnText.style.display = 'inline';
+                btnLoading.style.display = 'none';
+                btn.disabled = false;
+            }
+
+            if (data.type === 'error') {
+                eventSource.close();
+                const errorCard = document.createElement('div');
+                errorCard.className = 'error-message';
+                errorCard.textContent = `Error: ${data.message}`;
+                progressSection.appendChild(errorCard);
+                btnText.style.display = 'inline';
+                btnLoading.style.display = 'none';
+                btn.disabled = false;
+            }
+        };
+
+        eventSource.onerror = () => {
+            eventSource.close();
+            const errorCard = document.createElement('div');
+            errorCard.className = 'error-message';
+            errorCard.textContent = 'Connection lost';
+            progressSection.appendChild(errorCard);
+            btnText.style.display = 'inline';
+            btnLoading.style.display = 'none';
+            btn.disabled = false;
+        };
+
+    } catch (error) {
+        console.error('Error:', error);
+        btnText.style.display = 'inline';
+        btnLoading.style.display = 'none';
+        btn.disabled = false;
+    }
+});
+</script>
+{% endblock %}

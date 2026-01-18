@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+
+{% block title %}Presentation - Slide Deck{% endblock %}
+
+{% block content %}
+<div class="slides-container">
+    <!-- Sidebar with thumbnails -->
+    <aside class="slides-sidebar">
+        <div class="sidebar-header">
+            <a href="/" class="back-btn">&larr; New</a>
+        </div>
+        <div class="thumbnails">
+            {% for slide in slides %}
+            <div class="thumbnail" data-index="{{ loop.index0 }}">
+                <span class="thumbnail-number">{{ loop.index }}</span>
+                <span class="thumbnail-title">{{ slide.title[:20] }}{% if slide.title|length > 20 %}...{% endif %}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </aside>
+
+    <!-- Main slide area -->
+    <main class="slides-main">
+        <div class="slides-viewport">
+            {% for slide in slides %}
+            <div class="slide layout-{{ slide.layout|lower }}" data-index="{{ loop.index0 }}" {% if loop.index0 != 0 %}style="display: none;"{% endif %}>
+                {% if slide.layout == "HERO" %}
+                    <div class="hero-content">
+                        <h1 class="slide-title">{{ slide.title }}</h1>
+                        {% if slide.content %}
+                        <p class="hero-subtitle">{{ slide.content[0] }}</p>
+                        {% endif %}
+                    </div>
+
+                {% elif slide.layout == "BULLET" %}
+                    <h2 class="slide-title">{{ slide.title }}</h2>
+                    <ul class="bullet-list">
+                        {% for item in slide.content %}
+                        <li>{{ item }}</li>
+                        {% endfor %}
+                    </ul>
+
+                {% elif slide.layout == "DATA" %}
+                    <h2 class="slide-title">{{ slide.title }}</h2>
+                    <div class="data-grid">
+                        {% for item in slide.content %}
+                        {% set parts = item.split(': ', 1) %}
+                        <div class="data-card">
+                            <div class="data-value">{{ parts[0] }}</div>
+                            {% if parts|length > 1 %}
+                            <div class="data-label">{{ parts[1] }}</div>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                {% elif slide.layout == "TIMELINE" %}
+                    <h2 class="slide-title">{{ slide.title }}</h2>
+                    <div class="timeline">
+                        <div class="timeline-track"></div>
+                        {% for item in slide.content %}
+                        <div class="timeline-item">
+                            <div class="timeline-dot"></div>
+                            <div class="timeline-label">{{ item }}</div>
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                {% elif slide.layout == "COMPARISON" %}
+                    <h2 class="slide-title">{{ slide.title }}</h2>
+                    <div class="comparison-grid">
+                        {% for item in slide.content %}
+                        <div class="comparison-item">{{ item }}</div>
+                        {% endfor %}
+                    </div>
+
+                {% else %}
+                    <h2 class="slide-title">{{ slide.title }}</h2>
+                    <ul class="bullet-list">
+                        {% for item in slide.content %}
+                        <li>{{ item }}</li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+
+                {% if slide.citation %}
+                <div class="slide-citation">Source: {{ slide.citation }}</div>
+                {% endif %}
+
+                <div class="slide-number">{{ loop.index }} / {{ slides|length }}</div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Navigation -->
+        <div class="slides-nav">
+            <button class="nav-btn" id="prev-btn" disabled>&larr; Previous</button>
+            <span class="nav-counter">
+                <span id="current-slide">1</span> / {{ slides|length }}
+            </span>
+            <button class="nav-btn" id="next-btn">Next &rarr;</button>
+        </div>
+    </main>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const slides = document.querySelectorAll('.slide');
+const thumbnails = document.querySelectorAll('.thumbnail');
+const prevBtn = document.getElementById('prev-btn');
+const nextBtn = document.getElementById('next-btn');
+const currentSlideSpan = document.getElementById('current-slide');
+
+let currentIndex = 0;
+
+function showSlide(index) {
+    if (index < 0 || index >= slides.length) return;
+
+    slides.forEach((slide, i) => {
+        slide.style.display = i === index ? 'flex' : 'none';
+    });
+
+    thumbnails.forEach((thumb, i) => {
+        thumb.classList.toggle('active', i === index);
+    });
+
+    currentIndex = index;
+    currentSlideSpan.textContent = index + 1;
+
+    prevBtn.disabled = index === 0;
+    nextBtn.disabled = index === slides.length - 1;
+}
+
+prevBtn.addEventListener('click', () => showSlide(currentIndex - 1));
+nextBtn.addEventListener('click', () => showSlide(currentIndex + 1));
+
+thumbnails.forEach(thumb => {
+    thumb.addEventListener('click', () => {
+        showSlide(parseInt(thumb.dataset.index));
+    });
+});
+
+// Keyboard navigation
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft') showSlide(currentIndex - 1);
+    if (e.key === 'ArrowRight') showSlide(currentIndex + 1);
+});
+
+// Initialize
+showSlide(0);
+</script>
+{% endblock %}

@@ -1,0 +1,8 @@
+fastapi
+uvicorn[standard]
+jinja2
+langgraph
+langchain-openai
+pydantic
+duckduckgo-search
+python-dotenv

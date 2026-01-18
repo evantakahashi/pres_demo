@@ -1,0 +1,95 @@
+<!-- Inline slides fragment (no base extends) -->
+<div class="inline-slides-wrapper">
+    <aside class="inline-slides-sidebar">
+        <div class="thumbnails">
+            {% for slide in slides %}
+            <div class="thumbnail {% if loop.index0 == 0 %}active{% endif %}" data-index="{{ loop.index0 }}">
+                <span class="thumbnail-number">{{ loop.index }}</span>
+                <span class="thumbnail-title">{{ slide.title[:20] }}{% if slide.title|length > 20 %}...{% endif %}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </aside>
+
+    <main class="inline-slides-main">
+        <div class="slides-viewport">
+            {% for slide in slides %}
+            <div class="slide layout-{{ slide.layout|lower }}" data-index="{{ loop.index0 }}" {% if loop.index0 != 0 %}style="display: none;"{% endif %}>
+                {% if slide.layout == "HERO" %}
+                    <div class="hero-content">
+                        <h1 class="slide-title">{{ slide.title }}</h1>
+                        {% if slide.content %}
+                        <p class="hero-subtitle">{{ slide.content[0] }}</p>
+                        {% endif %}
+                    </div>
+
+                {% elif slide.layout == "BULLET" %}
+                    <h2 class="slide-title">{{ slide.title }}</h2>
+                    <ul class="bullet-list">
+                        {% for item in slide.content %}
+                        <li>{{ item }}</li>
+                        {% endfor %}
+                    </ul>
+
+                {% elif slide.layout == "DATA" %}
+                    <h2 class="slide-title">{{ slide.title }}</h2>
+                    <div class="data-grid">
+                        {% for item in slide.content %}
+                        {% set parts = item.split(': ', 1) %}
+                        <div class="data-card">
+                            <div class="data-value">{{ parts[0] }}</div>
+                            {% if parts|length > 1 %}
+                            <div class="data-label">{{ parts[1] }}</div>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                {% elif slide.layout == "TIMELINE" %}
+                    <h2 class="slide-title">{{ slide.title }}</h2>
+                    <div class="timeline">
+                        <div class="timeline-track"></div>
+                        {% for item in slide.content %}
+                        <div class="timeline-item">
+                            <div class="timeline-dot"></div>
+                            <div class="timeline-label">{{ item }}</div>
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                {% elif slide.layout == "COMPARISON" %}
+                    <h2 class="slide-title">{{ slide.title }}</h2>
+                    <div class="comparison-grid">
+                        {% for item in slide.content %}
+                        <div class="comparison-item">{{ item }}</div>
+                        {% endfor %}
+                    </div>
+
+                {% else %}
+                    <h2 class="slide-title">{{ slide.title }}</h2>
+                    <ul class="bullet-list">
+                        {% for item in slide.content %}
+                        <li>{{ item }}</li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+
+                {% if slide.citation %}
+                <div class="slide-citation">Source: {{ slide.citation }}</div>
+                {% endif %}
+
+                <div class="slide-number">{{ loop.index }} / {{ slides|length }}</div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="slides-nav">
+            <button class="nav-btn" id="inline-prev-btn" disabled>&larr; Previous</button>
+            <span class="nav-counter">
+                <span id="inline-current-slide">1</span> / {{ slides|length }}
+            </span>
+            <button class="nav-btn" id="inline-next-btn">Next &rarr;</button>
+        </div>
+    </main>
+</div>
+
