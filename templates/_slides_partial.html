@@ -14,8 +14,13 @@
     <main class="inline-slides-main">
         <div class="slides-viewport">
             {% for slide in slides %}
-            <div class="slide layout-{{ slide.layout|lower }}" data-index="{{ loop.index0 }}" {% if loop.index0 != 0 %}style="display: none;"{% endif %}>
-                {% if slide.layout == "HERO" %}
+            <div class="slide layout-{{ slide.layout|lower }} {% if slide.slide_html %}has-iframe{% endif %}" data-index="{{ loop.index0 }}" {% if loop.index0 != 0 %}style="display: none;"{% endif %}>
+                {% if slide.slide_html %}
+                    <iframe src="/api/slide-html/{{ job_id }}/{{ loop.index0 }}" class="slide-iframe" frameborder="0" scrolling="no"></iframe>
+                {% elif slide.layout == "HERO" %}
+                    {% if slide.image_url %}
+                    <div class="hero-bg-image" style="background-image: url('{{ slide.image_url }}');"></div>
+                    {% endif %}
                     <div class="hero-content">
                         <h1 class="slide-title">{{ slide.title }}</h1>
                         {% if slide.content %}
@@ -25,28 +30,47 @@
 
                 {% elif slide.layout == "BULLET" %}
                     <h2 class="slide-title">{{ slide.title }}</h2>
-                    <ul class="bullet-list">
-                        {% for item in slide.content %}
-                        <li>{{ item }}</li>
-                        {% endfor %}
-                    </ul>
+                    <div class="bullet-container {% if slide.image_url %}has-image{% endif %}">
+                        <ul class="bullet-list">
+                            {% for item in slide.content %}
+                            <li>{{ item }}</li>
+                            {% endfor %}
+                        </ul>
+                        {% if slide.image_url %}
+                        <div class="slide-image">
+                            <img src="{{ slide.image_url }}" alt="{{ slide.title }}">
+                        </div>
+                        {% endif %}
+                    </div>
 
                 {% elif slide.layout == "DATA" %}
                     <h2 class="slide-title">{{ slide.title }}</h2>
-                    <div class="data-grid">
-                        {% for item in slide.content %}
-                        {% set parts = item.split(': ', 1) %}
-                        <div class="data-card">
-                            <div class="data-value">{{ parts[0] }}</div>
-                            {% if parts|length > 1 %}
-                            <div class="data-label">{{ parts[1] }}</div>
-                            {% endif %}
+                    <div class="data-container {% if slide.image_url %}has-image{% endif %}">
+                        <div class="data-grid">
+                            {% for item in slide.content %}
+                            {% set parts = item.split(': ', 1) %}
+                            <div class="data-card">
+                                <div class="data-value">{{ parts[0] }}</div>
+                                {% if parts|length > 1 %}
+                                <div class="data-label">{{ parts[1] }}</div>
+                                {% endif %}
+                            </div>
+                            {% endfor %}
                         </div>
-                        {% endfor %}
+                        {% if slide.image_url %}
+                        <div class="slide-image data-image">
+                            <img src="{{ slide.image_url }}" alt="{{ slide.title }}">
+                        </div>
+                        {% endif %}
                     </div>
 
                 {% elif slide.layout == "TIMELINE" %}
                     <h2 class="slide-title">{{ slide.title }}</h2>
+                    {% if slide.image_url %}
+                    <div class="slide-image timeline-image">
+                        <img src="{{ slide.image_url }}" alt="{{ slide.title }}">
+                    </div>
+                    {% endif %}
                     <div class="timeline">
                         <div class="timeline-track"></div>
                         {% for item in slide.content %}
@@ -59,10 +83,17 @@
 
                 {% elif slide.layout == "COMPARISON" %}
                     <h2 class="slide-title">{{ slide.title }}</h2>
-                    <div class="comparison-grid">
-                        {% for item in slide.content %}
-                        <div class="comparison-item">{{ item }}</div>
-                        {% endfor %}
+                    <div class="comparison-container {% if slide.image_url %}has-image{% endif %}">
+                        <div class="comparison-grid">
+                            {% for item in slide.content %}
+                            <div class="comparison-item">{{ item }}</div>
+                            {% endfor %}
+                        </div>
+                        {% if slide.image_url %}
+                        <div class="slide-image comparison-image">
+                            <img src="{{ slide.image_url }}" alt="{{ slide.title }}">
+                        </div>
+                        {% endif %}
                     </div>
 
                 {% else %}
@@ -74,11 +105,12 @@
                     </ul>
                 {% endif %}
 
-                {% if slide.citation %}
-                <div class="slide-citation">Source: {{ slide.citation }}</div>
+                {% if not slide.slide_html %}
+                    {% if slide.citation %}
+                    <div class="slide-citation">Source: {{ slide.citation }}</div>
+                    {% endif %}
+                    <div class="slide-number">{{ loop.index }} / {{ slides|length }}</div>
                 {% endif %}
-
-                <div class="slide-number">{{ loop.index }} / {{ slides|length }}</div>
             </div>
             {% endfor %}
         </div>

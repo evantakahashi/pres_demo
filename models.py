@@ -22,6 +22,10 @@ class Slide(BaseModel):
     layout: Literal["HERO", "BULLET", "DATA", "TIMELINE", "COMPARISON"]
     content: list[str] = Field(description="2-4 bullet points")
     citation: Optional[str] = None
+    needs_visual: bool = Field(default=False, description="Whether slide would benefit from generated visual")
+    visual_prompt: Optional[str] = Field(default=None, description="Diagram description for HTML generation")
+    image_url: Optional[str] = Field(default=None, description="Generated image URL (deprecated)")
+    slide_html: Optional[str] = Field(default=None, description="Complete Tailwind HTML for iframe rendering")
 
 
 class ArchitectOutput(BaseModel):

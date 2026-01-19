@@ -44,6 +44,10 @@
                     <div class="step-indicator"></div>
                     <div class="step-label">Architect</div>
                 </div>
+                <div class="progress-step" data-node="visualizer">
+                    <div class="step-indicator"></div>
+                    <div class="step-label">Visualizer</div>
+                </div>
                 <div class="progress-step" data-node="reviewer">
                     <div class="step-indicator"></div>
                     <div class="step-label">Reviewer</div>
@@ -71,6 +75,14 @@
                 <div class="agent-card" data-node="architect" style="display: none;">
                     <div class="agent-header" onclick="toggleAgentCard(this)">
                         <span class="agent-name">Architect</span>
+                        <span class="agent-status"></span>
+                        <span class="agent-toggle">+</span>
+                    </div>
+                    <div class="agent-details"></div>
+                </div>
+                <div class="agent-card" data-node="visualizer" style="display: none;">
+                    <div class="agent-header" onclick="toggleAgentCard(this)">
+                        <span class="agent-name">Visualizer</span>
                         <span class="agent-status"></span>
                         <span class="agent-toggle">+</span>
                     </div>
@@ -171,6 +183,24 @@ function formatAgentData(node, data) {
         }
         if (data.slides && data.slides.length) {
             html += `<div class="data-section"><span class="data-label">Slides Generated: ${data.slides.length}</span></div>`;
+            const needsVisual = data.slides.filter(s => s.needs_visual).length;
+            if (needsVisual > 0) {
+                html += `<div class="data-section"><span class="data-label">Slides Needing Visuals: ${needsVisual}</span></div>`;
+            }
+        }
+    } else if (node === 'visualizer') {
+        if (data.images_generated !== undefined) {
+            html += `<div class="data-section"><span class="data-label">Images Generated:</span> <span class="score-value">${data.images_generated}</span></div>`;
+        }
+        if (data.slides && data.slides.length) {
+            const visualSlides = data.slides.filter(s => s.image_url);
+            if (visualSlides.length) {
+                html += `<div class="data-section"><span class="data-label">Visual Prompts Used:</span><ul>`;
+                visualSlides.forEach(s => {
+                    html += `<li><strong>${escapeHtml(s.title)}:</strong> ${escapeHtml(s.visual_prompt || 'N/A')}</li>`;
+                });
+                html += '</ul></div>';
+            }
         }
     } else if (node === 'reviewer') {
         if (data.score !== undefined) {
@@ -190,7 +220,7 @@ function formatAgentData(node, data) {
     }
 
     // Fallback: show raw JSON for any unhandled fields
-    const handledKeys = ['reasoning', 'research_strategy', 'narrative_arc', 'planned_slides', 'searches', 'findings', 'slides', 'score', 'issues', 'needs_more_research'];
+    const handledKeys = ['reasoning', 'research_strategy', 'narrative_arc', 'planned_slides', 'searches', 'findings', 'slides', 'score', 'issues', 'needs_more_research', 'images_generated'];
     const remaining = Object.keys(data).filter(k => !handledKeys.includes(k) && data[k]);
     if (remaining.length) {
         html += `<div class="data-section"><span class="data-label">Additional:</span><pre>${escapeHtml(JSON.stringify(Object.fromEntries(remaining.map(k => [k, data[k]])), null, 2))}</pre></div>`;

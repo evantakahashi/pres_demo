@@ -3,6 +3,7 @@
 from langgraph.graph import StateGraph, START, END
 from langchain_openai import ChatOpenAI
 from duckduckgo_search import DDGS
+from openai import OpenAI
 
 from models import (
     AgentState,
@@ -122,6 +123,17 @@ For each slide:
 - layout: HERO|BULLET|DATA|TIMELINE|COMPARISON
 - content: 2-4 bullet points (for DATA use "Value: Label" format)
 - citation: source URL if using researched data
+- needs_visual: true if slide would benefit from a generated image
+- visual_prompt: if needs_visual, a detailed DALL-E prompt for the image (professional, business-style)
+
+Visual guidelines:
+- needs_visual: true for slides needing DIAGRAMS (flowcharts, architecture, timelines, processes)
+- visual_prompt: Describe the diagram structure, NOT a photo
+  Examples:
+  - "Flowchart: Input -> Process -> Output with icons"
+  - "Architecture diagram: 3-tier system with database, API, frontend"
+  - "Timeline: 4 phases from Q1 to Q4 with milestones"
+  - "Comparison: Side-by-side boxes for Before vs After"
 
 Follow the narrative arc. Include citations where data came from research."""
 
@@ -168,6 +180,73 @@ Output:
     }
 
 
+HTML_SLIDE_SYSTEM_PROMPT = """You generate self-contained HTML slides for presentations.
+Requirements:
+- Include Tailwind CDN: <script src="https://cdn.tailwindcss.com"></script>
+- Include FontAwesome: <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+- Fixed dimensions: width 1280px, height 720px, no scrolling
+- Dark theme: slate-900 background, white/gray text
+- Build diagrams from divs, CSS, and icons - NO external images
+- Use flexbox/grid for layouts
+- Icons for visual interest (FontAwesome)
+- OUTPUT ONLY the complete HTML document, no markdown code blocks"""
+
+
+def generate_slide_html(slide: dict) -> str:
+    """Generate complete HTML slide using GPT-4."""
+    try:
+        client = OpenAI()
+
+        user_prompt = f"""Create an HTML slide for a presentation.
+
+Slide data:
+- Title: {slide.get('title', '')}
+- Layout: {slide.get('layout', '')}
+- Content: {slide.get('content', [])}
+- Visual description: {slide.get('visual_prompt', '')}
+
+The visual_prompt describes what diagram/visualization to create using HTML/CSS/icons.
+Make it visually impressive with gradients, icons, and clean typography."""
+
+        response = client.chat.completions.create(
+            model="gpt-4o",
+            messages=[
+                {"role": "system", "content": HTML_SLIDE_SYSTEM_PROMPT},
+                {"role": "user", "content": user_prompt}
+            ],
+            temperature=0.7
+        )
+
+        html = response.choices[0].message.content
+        # Strip markdown code blocks if present
+        if html.startswith("```html"):
+            html = html[7:]
+        if html.startswith("```"):
+            html = html[3:]
+        if html.endswith("```"):
+            html = html[:-3]
+        return html.strip()
+    except Exception as e:
+        print(f"HTML generation error: {e}")
+        return None
+
+
+def visualizer_node(state: AgentState) -> dict:
+    """Generate HTML for ALL slides."""
+    slides = state.get("slides", [])
+    updated_slides = []
+    generated_count = 0
+
+    for slide in slides:
+        slide_html = generate_slide_html(slide)
+        if slide_html:
+            slide["slide_html"] = slide_html
+            generated_count += 1
+        updated_slides.append(slide)
+
+    return {"slides": updated_slides, "html_generated": generated_count}
+
+
 def route_after_review(state: AgentState) -> str:
     """Route back to researcher if more data needed, else end."""
     review = state.get("review", {})
@@ -184,12 +263,14 @@ def build_graph():
     graph.add_node("planner", planner_node)
     graph.add_node("researcher", researcher_node)
     graph.add_node("architect", architect_node)
+    graph.add_node("visualizer", visualizer_node)
     graph.add_node("reviewer", reviewer_node)
 
     graph.add_edge(START, "planner")
     graph.add_edge("planner", "researcher")
     graph.add_edge("researcher", "architect")
-    graph.add_edge("architect", "reviewer")
+    graph.add_edge("architect", "visualizer")
+    graph.add_edge("visualizer", "reviewer")
     graph.add_conditional_edges("reviewer", route_after_review, {
         "researcher": "researcher",
         END: END

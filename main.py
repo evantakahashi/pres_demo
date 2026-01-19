@@ -128,8 +128,10 @@ def run_generation(job_id: str, document: str):
                 "data": output
             })
 
-            # Extract slides when architect runs
-            if node_name == "architect" and "slides" in output:
+            # Extract slides after visualizer (includes images) or architect
+            if node_name == "visualizer" and "slides" in output:
+                jobs[job_id]["slides"] = output["slides"]
+            elif node_name == "architect" and "slides" in output and not jobs[job_id]["slides"]:
                 jobs[job_id]["slides"] = output["slides"]
 
         jobs[job_id]["status"] = "complete"
@@ -208,8 +210,30 @@ async def slides_html(request: Request, job_id: str):
     job = jobs[job_id]
     return templates.TemplateResponse("_slides_partial.html", {
         "request": request,
-        "slides": job["slides"]
+        "slides": job["slides"],
+        "job_id": job_id
     })
+
+
+@app.get("/api/slide-html/{job_id}/{slide_index}", response_class=HTMLResponse)
+async def get_slide_html(job_id: str, slide_index: int):
+    """Return raw HTML for a single slide (iframe src)."""
+    if job_id not in jobs:
+        return HTMLResponse("<p>Job not found</p>", status_code=404)
+
+    job = jobs[job_id]
+    slides = job.get("slides", [])
+
+    if slide_index < 0 or slide_index >= len(slides):
+        return HTMLResponse("<p>Slide not found</p>", status_code=404)
+
+    slide = slides[slide_index]
+    slide_html = slide.get("slide_html")
+
+    if not slide_html:
+        return HTMLResponse("<p>No HTML for this slide</p>", status_code=404)
+
+    return HTMLResponse(slide_html)
 
 
 @app.get("/slides/{job_id}", response_class=HTMLResponse)
